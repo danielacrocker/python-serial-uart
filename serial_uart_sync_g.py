@@ -21,6 +21,9 @@ START_BYTE    =  0xAA
 lock = threading.Lock()
 
 list_accelx = []  # global
+list_accely = []  # global
+list_accelz = []  # global
+
 
 class CircularBuffer:
 
@@ -120,6 +123,8 @@ def ReceiveUart():
             print(f"accel_x: {accel_x}")
 
             list_accelx.append({accel_x})
+            list_accely.append({accel_y})
+            list_accelz.append({accel_z})
 
             #with lock:
             #    cbAccelX.enqueue(accel_x)
@@ -168,11 +173,25 @@ try:
 
             print(f"list_accelx.count >= 1, no_loops: {no_loops} ")
 
+            # elements from list to circular buffers
+
             for i in range(0, len(list_accelx)):               
                 #icm_queue_accel_x.put_nowait(list_accelx[i])
                 cbAccelX.enqueue(list_accelx[i])
 
             list_accelx = []        # clear input buffer
+
+            for i in range(0, len(list_accely)):               
+                #icm_queue_accel_x.put_nowait(list_accelx[i])
+                cbAccelY.enqueue(list_accely[i])
+
+            list_accely = []        # clear input buffer
+
+            for i in range(0, len(list_accelz)):               
+                #icm_queue_accel_x.put_nowait(list_accelx[i])
+                cbAccelZ.enqueue(list_accelz[i])
+
+            list_accelz = []        # clear input buffer
 
         else:
             print(f" MAX_COLLECT_ELEMENTS: {cbAccelX.get_count()}")
