@@ -4,7 +4,7 @@ import queue
 
 import matplotlib.pyplot as plt
 import numpy as np
-from matplotlib.animation import FuncAnimation
+import matplotlib.animation as animation
 
 import threading
 import time
@@ -19,10 +19,6 @@ PACKET_SIZE   = struct.calcsize(PACKET_FORMAT)  # 20 bytes
 START_BYTE    =  0xAA
 
 lock = threading.Lock()
-
-list_accelx = []  # global
-list_accely = []  # global
-list_accelz = []  # global
 
 
 class CircularBuffer:
@@ -68,6 +64,10 @@ class CircularBuffer:
     def get_count(self):
         with lock:
             return self.size
+
+list_accelx = []  # global
+list_accely = []  # global
+list_accelz = []  # global
 
 # allocate global circular buffers to hold sensor data
 cbAccelX = CircularBuffer(MAX_COLLECT_ELEMENTS)
@@ -162,6 +162,12 @@ print(f"Listening on {PORT} for {PACKET_SIZE}-byte packets...")
 
 # setup matplotlib for animation of accelx, accely, accelz
 
+############### matplotlib *******************
+
+fix, ax = plt.subplots()
+
+################ M A I N **********************
+
 no_loops = 0
 
 try:
@@ -185,11 +191,15 @@ try:
                 #icm_queue_accel_x.put_nowait(list_accelx[i])
                 cbAccelY.enqueue(list_accely[i])
 
+            print(f"\nlist_accely: {list_accely}\n")
+
             list_accely = []        # clear input buffer
 
             for i in range(0, len(list_accelz)):               
                 #icm_queue_accel_x.put_nowait(list_accelx[i])
                 cbAccelZ.enqueue(list_accelz[i])
+
+            print(f"\nlist_accelz: {list_accelz}\n")
 
             list_accelz = []        # clear input buffer
 
