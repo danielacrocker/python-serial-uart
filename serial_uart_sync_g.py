@@ -6,7 +6,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.animation import FuncAnimation
 
-import thread
+import threading
 import time
 
 PORT = 'COM4'
@@ -18,40 +18,66 @@ PACKET_FORMAT = '<bHHHHHHHHHb'
 PACKET_SIZE   = struct.calcsize(PACKET_FORMAT)  # 20 bytes
 START_BYTE    =  0xAA
 
+lock = threading.Lock()
+
+list_accelx = []  # global
+
 class CircularBuffer:
 
-    def __init__ (self, size):
-        self.size = size
-        self.buffer = [None] * size
-        self.start = 0
-        self.count = 0
+    def __init__(self, capacity: int):
+        self.capacity = capacity
+        self.buffer = [None] * capacity
+        self.head = 0
+        self.tail = 0
+        self.size = 0
 
-    def append(self, item):
-        self.buffer[(self.start + self.count) % self.size] = item
+    def enqueue(self, item):
+        with lock:
+            self.buffer[self.tail] = item
+            self.tail = (self.tail + 1) % self.capacity
 
-        if self.count == self.size:
-            self.start = (self.start + 1) % self.size
-        else:
-            self.count += 1
+            if self.capacity == self.size:
+                self.head = (self.head + 1) % self.capacity # Overwrite oldest
+            else:
+                self.size += 1
 
-    def get(self):
-        return [self.buffer[(self.start + i) % self.size] for i in range(self.count)]
+    def dequeue(self):
+        with lock:
+            """Remove and return the oldest item"""
+            if self.size == 0:
+                raise IndexError("Buffer is empty")
 
-    def getcount(self) -> int:
-        return self.count
+            item = self.buffer[self.head]
+            self.buffer[self.head] = None
+            self.head = (self.head + 1) % self.capacity
+            self.size -= 1
+        return item
+
+    def get_items(self) -> list:
+        """Return items in order from oldest to newest."""
+        with lock:
+            return [
+                self.buffer[(self.head + i) % self.capacity]
+
+                for i in range(self.size)
+            ]
+
+    def get_count(self):
+        with lock:
+            return self.size
 
 # allocate global circular buffers to hold sensor data
-cbAccelX = CircularBuffer
-cbAccelY = CircularBuffer
-cbAccelZ = CircularBuffer
+cbAccelX = CircularBuffer(MAX_COLLECT_ELEMENTS)
+cbAccelY = CircularBuffer(MAX_COLLECT_ELEMENTS)
+cbAccelZ = CircularBuffer(MAX_COLLECT_ELEMENTS)
 
-cbGyroX = CircularBuffer
-cbGyroY = CircularBuffer
-cbGyroZ = CircularBuffer
+cbGyroX = CircularBuffer(MAX_COLLECT_ELEMENTS)
+cbGyroY = CircularBuffer(MAX_COLLECT_ELEMENTS)
+cbGyroZ = CircularBuffer(MAX_COLLECT_ELEMENTS)
 
-cbMagnX = CircularBuffer
-cbMagnY = CircularBuffer
-cbMagnZ = CircularBuffer
+cbMagnX = CircularBuffer(MAX_COLLECT_ELEMENTS)
+cbMagnY = CircularBuffer(MAX_COLLECT_ELEMENTS)
+cbMagnZ = CircularBuffer(MAX_COLLECT_ELEMENTS)
 
 # thread for receive uart packets, parse packet to queues
 def ReceiveUart():
@@ -92,9 +118,12 @@ def ReceiveUart():
             header, accel_x, accel_y, accel_z, gyro_x, gyro_y, gyro_z, magn_x, magn_y, magn_z, crc = struct.unpack(PACKET_FORMAT, raw_packet)
 
             print(f"accel_x: {accel_x}")
-            
-            #cbAccelX.append(accel_x)
-            # cbAccelY.append(accel_y)
+
+            list_accelx.append({accel_x})
+
+            #with lock:
+            #    cbAccelX.enqueue(accel_x)
+            #   cbAccelY.enqueue(accel_y)
             # cbAccelZ.append(accel_z)
 
     except KeyboardInterrupt:
@@ -120,7 +149,7 @@ ser.reset_input_buffer()
 
 ser.set_buffer_size(rx_size=12800, tx_size=12800)
 
-threaduart = thread.Thread(target=ReceiveUart, daemon=True)
+threaduart = threading.Thread(target=ReceiveUart, daemon=True)
 threaduart.start()
 #threaduart.join()           # daemon thread
 
@@ -133,30 +162,22 @@ no_loops = 0
 try:
     while True:
 
-        #cntaccelx = int(cbAccelX.getcount)
+        if len(list_accelx) <= MAX_COLLECT_ELEMENTS:
 
-        if cbAccelX.getcount == MAX_COLLECT_ELEMENTS:
-        #if cbAccelX.getcount > 0:
             no_loops = no_loops + 1
 
-            print(f"no_loops: {no_loops} ")
+            print(f"list_accelx.count >= 1, no_loops: {no_loops} ")
 
-            x_range = list(range(MAX_COLLECT_ELEMENTS))
+            for i in range(0, len(list_accelx)):               
+                #icm_queue_accel_x.put_nowait(list_accelx[i])
+                cbAccelX.enqueue(list_accelx[i])
 
-            y_accelx = []
-            y_accely = []
-            y_accelz = []
+            list_accelx = []        # clear input buffer
 
-            for i in range(0,MAX_COLLECT_ELEMENTS):
-                y_accelx.append( icm_queue_accel_x.get(i) )
+        else:
+            print(f" MAX_COLLECT_ELEMENTS: {cbAccelX.get_count()}")
 
-            for i in range(0,MAX_COLLECT_ELEMENTS):
-                y_accely.append( icm_queue_accel_y.get(i) )
-
-            for i in range(0,MAX_COLLECT_ELEMENTS):
-                y_accelz.append( icm_queue_accel_z.get(i) )
-
-        time.sleep(2)
+        time.sleep(1)
 
 except KeyboardInterrupt:
     print("\nStopping...")
