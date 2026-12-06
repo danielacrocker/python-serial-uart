@@ -94,7 +94,7 @@ uart_thread.start()
 # --- Set up Matplotlib Figure ---
 fig, ax = plt.subplots()
 x_data = list(range(MAX_POINTS))
-#line, = ax.plot(x_data, list(data_buffer), lw=2, color='red')
+line, = ax.plot(x_data, list(data_buffer), lw=2, color='red')
 line_accely, = ax.plot(x_data, list(data_buffer_accel_y), lw=2, color='blue')
 
 ax.set_xlim(0, MAX_POINTS - 1)
@@ -107,14 +107,14 @@ ax.grid(True, alpha=0.3)
 def update(frame):
     """Updates the plot line with the latest buffer contents."""
     #plt.cla()   # clear axes
-    #line.set_ydata(list(data_buffer))
+    line.set_ydata(list(data_buffer))
     line_accely.set_ydata(list(data_buffer_accel_y))
 
     # plt.plot(x_data, list(data_buffer))
     # plt.plot(x_data, list(data_buffer_accel_y))
 
     #return line,
-    return line_accely,
+    return line, line_accely,
 
 # Refresh plot every 30ms (~33 FPS) using blitting for speed
 ani = FuncAnimation(fig, update, interval=30, blit=True, cache_frame_data=False)
