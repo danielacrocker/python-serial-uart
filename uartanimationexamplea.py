@@ -6,7 +6,7 @@ from matplotlib.animation import FuncAnimation
 
 import struct
 
-# --- Configuration ---
+# --- Serial Configuration ---
 SERIAL_PORT = 'COM4'      # Windows: 'COM3', Linux: '/dev/ttyUSB0', Mac: '/dev/cu.usbserial-...'
 BAUD_RATE = 115200
 MAX_POINTS = 100          # Number of data points visible on screen
@@ -17,6 +17,12 @@ START_BYTE    =  0xAA
 
 # Thread-safe ring buffer for live data
 data_buffer = deque([0.0] * MAX_POINTS, maxlen=MAX_POINTS)
+data_buffer_accel_y = deque([0.0] * MAX_POINTS, maxlen=MAX_POINTS)
+
+
+# Matplotlib config
+MAX_Y = 70000
+
 running = True
 
 def read_uart():
@@ -71,7 +77,11 @@ def read_uart():
 
                     data_buffer.append(value)
 
+                    value = float(accel_y)
 
+                    data_buffer_accel_y.append(value)                   
+
+                    print(f"accel_y: {accel_y} value: {value}")
 
     except serial.SerialException as e:
         print(f"Serial error: {e}")
@@ -84,10 +94,11 @@ uart_thread.start()
 # --- Set up Matplotlib Figure ---
 fig, ax = plt.subplots()
 x_data = list(range(MAX_POINTS))
-line, = ax.plot(x_data, list(data_buffer), lw=2, color='#007acc')
+#line, = ax.plot(x_data, list(data_buffer), lw=2, color='red')
+line_accely, = ax.plot(x_data, list(data_buffer_accel_y), lw=2, color='blue')
 
 ax.set_xlim(0, MAX_POINTS - 1)
-ax.set_ylim(0, 66000)  # Set to your expected sensor range (e.g., 0-1023 for 10-bit ADC)
+ax.set_ylim(-MAX_Y, MAX_Y)  # Set to your expected sensor range (e.g., 0-1023 for 10-bit ADC)
 ax.set_title("Live UART Data")
 ax.set_xlabel("Samples")
 ax.set_ylabel("Value")
@@ -95,8 +106,15 @@ ax.grid(True, alpha=0.3)
 
 def update(frame):
     """Updates the plot line with the latest buffer contents."""
-    line.set_ydata(list(data_buffer))
-    return line,
+    #plt.cla()   # clear axes
+    #line.set_ydata(list(data_buffer))
+    line_accely.set_ydata(list(data_buffer_accel_y))
+
+    # plt.plot(x_data, list(data_buffer))
+    # plt.plot(x_data, list(data_buffer_accel_y))
+
+    #return line,
+    return line_accely,
 
 # Refresh plot every 30ms (~33 FPS) using blitting for speed
 ani = FuncAnimation(fig, update, interval=30, blit=True, cache_frame_data=False)
