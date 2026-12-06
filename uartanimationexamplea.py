@@ -18,6 +18,7 @@ START_BYTE    =  0xAA
 # Thread-safe ring buffer for live data
 data_buffer = deque([0.0] * MAX_POINTS, maxlen=MAX_POINTS)
 data_buffer_accel_y = deque([0.0] * MAX_POINTS, maxlen=MAX_POINTS)
+data_buffer_accel_z = deque([0.0] * MAX_POINTS, maxlen=MAX_POINTS)
 
 
 # Matplotlib config
@@ -83,6 +84,12 @@ def read_uart():
 
                     print(f"accel_y: {accel_y} value: {value}")
 
+                    value = float(accel_z)
+
+                    data_buffer_accel_z.append(value)                   
+
+                    print(f"accel_z: {accel_z} value: {value}")
+
     except serial.SerialException as e:
         print(f"Serial error: {e}")
         running = False
@@ -96,6 +103,7 @@ fig, ax = plt.subplots()
 x_data = list(range(MAX_POINTS))
 line, = ax.plot(x_data, list(data_buffer), lw=2, color='red')
 line_accely, = ax.plot(x_data, list(data_buffer_accel_y), lw=2, color='blue')
+line_accelz, = ax.plot(x_data, list(data_buffer_accel_z), lw=2, color='green')
 
 ax.set_xlim(0, MAX_POINTS - 1)
 ax.set_ylim(-MAX_Y, MAX_Y)  # Set to your expected sensor range (e.g., 0-1023 for 10-bit ADC)
@@ -109,12 +117,13 @@ def update(frame):
     #plt.cla()   # clear axes
     line.set_ydata(list(data_buffer))
     line_accely.set_ydata(list(data_buffer_accel_y))
+    line_accelz.set_ydata(list(data_buffer_accel_z))
 
     # plt.plot(x_data, list(data_buffer))
     # plt.plot(x_data, list(data_buffer_accel_y))
 
     #return line,
-    return line, line_accely,
+    return line, line_accely, line_accelz
 
 # Refresh plot every 30ms (~33 FPS) using blitting for speed
 ani = FuncAnimation(fig, update, interval=30, blit=True, cache_frame_data=False)
